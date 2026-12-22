@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#091426">
+  <meta name="description" content="Phigros 单曲 RKS 计算器，支持直接输入 ACC 或根据 Perfect、Good、Bad、Miss 判定数计算。">
+  <title>Phigros 单曲 RKS 计算器</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #091426;
+      --panel: rgba(20, 38, 68, .94);
+      --panel-2: rgba(7, 18, 36, .60);
+      --line: rgba(174, 207, 255, .16);
+      --text: #f3f7ff;
+      --muted: #a8bad6;
+      --blue: #a9dcff;
+      --cyan: #9be8e6;
+      --green: #a5e7c5;
+      --red: #ffaaaa;
+      --shadow: 0 24px 70px rgba(0, 0, 0, .34);
+    }
+    * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--bg); }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: max(22px, env(safe-area-inset-top)) 15px max(30px, env(safe-area-inset-bottom));
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(ellipse at 8% 0%, rgba(74, 137, 220, .24), transparent 38%),
+        radial-gradient(ellipse at 100% 90%, rgba(54, 174, 184, .14), transparent 34%),
+        linear-gradient(145deg, #080f20, #12213f 56%, #091326);
+    }
+    button, input { font: inherit; }
+    button { -webkit-tap-highlight-color: transparent; }
+    .wrap { width: min(760px, 100%); margin: 0 auto; }
+    header { margin: 7px 2px 22px; }
+    .eyebrow { color: var(--cyan); font-size: 11px; font-weight: 800; letter-spacing: .2em; }
+    h1 { margin: 9px 0 8px; font-size: clamp(28px, 6vw, 40px); letter-spacing: -.045em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+    .card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 23px;
+      background: linear-gradient(155deg, rgba(26, 45, 79, .97), rgba(12, 24, 47, .98));
+      box-shadow: var(--shadow);
+    }
+    .content { padding: clamp(18px, 4.5vw, 30px); }
+    .field { margin-bottom: 22px; }
+    .section-label { display: block; margin: 0 0 9px; color: #e0edff; font-size: 14px; font-weight: 700; }
+    .input-shell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 55px;
+      padding: 0 15px;
+      border: 1px solid rgba(157, 194, 245, .25);
+      border-radius: 13px;
+      background: var(--panel-2);
+      transition: border-color .18s, box-shadow .18s;
+    }
+    .input-shell:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(105, 171, 245, .13); }
+    input[type="number"] {
+      width: 100%;
+      min-width: 0;
+      padding: 13px 0;
+      border: 0;
+      outline: 0;
+      color: var(--text);
+      background: transparent;
+      font-size: 19px;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      appearance: textfield;
+    }
+    input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+    .unit { color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .hint { margin: 8px 1px 0; color: #91a7ca; font-size: 12px; line-height: 1.6; }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 5px;
+      margin-bottom: 20px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(3, 10, 24, .42);
+    }
+    .tab {
+      min-height: 44px;
+      border: 0;
+      border-radius: 10px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab.active { color: #07172c; background: linear-gradient(115deg, var(--blue), var(--cyan)); }
+    .tab:focus-visible, .action:focus-visible { outline: 3px solid rgba(169, 220, 255, .75); outline-offset: 2px; }
+    .judge-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+    .judge-box { min-width: 0; padding: 12px 13px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }
+    .judge-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .judge-name { color: #e0edff; font-size: 13px; font-weight: 700; }
+    .judge-weight { color: #91a9cc; font-size: 11px; }
+    .judge-box input { font-size: 21px; }
+    .result {
+      margin-top: 24px;
+      padding: 21px;
+      border: 1px solid rgba(139, 200, 255, .23);
+      border-radius: 18px;
+      background: linear-gradient(130deg, rgba(44, 82, 132, .40), rgba(35, 89, 104, .22));
+    }
+    .result-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .result-title { color: #cbdcf5; font-size: 13px; font-weight: 700; }
+    .status { padding: 5px 9px; border-radius: 99px; color: var(--cyan); background: rgba(115, 213, 220, .12); font-size: 11px; white-space: nowrap; }
+    .status.error { color: var(--red); background: rgba(255, 130, 130, .12); }
+    .score-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 11px; margin: 12px 0 15px; }
+    #rks { font-size: clamp(48px, 12vw, 68px); font-weight: 800; line-height: 1.06; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+    .score-caption { color: #a8bbd9; font-size: 13px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat { min-width: 0; padding: 11px 12px; border: 1px solid rgba(186, 214, 255, .12); border-radius: 12px; background: rgba(5, 13, 29, .27); }
+    .stat-label { color: #9eb2d1; font-size: 11px; }
+    .stat-value { margin-top: 5px; color: #f2f7ff; font-size: 16px; font-weight: 750; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .formula { min-height: 40px; margin: 14px 0 0; color: #b3c5df; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+    .actions { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 9px; margin-top: 18px; }
+    .action {
+      min-height: 49px;
+      padding: 10px 12px;
+      border: 1px solid rgba(169, 207, 255, .23);
+      border-radius: 12px;
+      color: #dcecff;
+      background: rgba(7, 17, 36, .48);
+      font-size: 13px;
+      font-weight: 750;
+      cursor: pointer;
+      transition: filter .15s, transform .15s, opacity .15s;
+    }
+    .action.primary { color: #07172c; border-color: transparent; background: linear-gradient(115deg, var(--blue), var(--cyan)); }
+    .action:active, .tab:active { transform: translateY(1px); }
+    .action:disabled { opacity: .4; cursor: not-allowed; }
+    .notice { margin-top: 17px; padding: 14px 15px; border: 1px solid var(--line); border-radius: 14px; color: #a9bbd8; background: rgba(5, 13, 29, .3); font-size: 12px; line-height: 1.8; }
+    .notice strong { color: #e0edff; }
+    footer { margin: 17px 4px 0; color: #7f94b4; font-size: 11px; line-height: 1.7; text-align: center; }
+    .hidden { display: none !important; }
+    @media (max-width: 480px) {
+      body { padding-left: 12px; padding-right: 12px; }
+      .content { padding: 17px; }
+      .judge-grid { gap: 8px; }
+      .judge-box { padding: 10px; }
+      .actions { grid-template-columns: 1fr 1fr; }
+      .action.primary { grid-column: 1 / -1; }
+      .result { padding: 17px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="eyebrow">PHIGROS · SINGLE CHART RKS</div>
+      <h1>单曲 RKS 计算器</h1>
+      <p class="subtitle">输入内容会保留；点击「计算 RKS」只更新结果，点击「清空」才会清除输入。</p>
+    </header>
+
+    <section class="card" aria-label="单曲 RKS 计算器">
+      <div class="content" id="calculatorContent">
+        <div class="field">
+          <label class="section-label" for="constant">谱面定数（Chart Constant）</label>
+          <div class="input-shell">
+            <input id="constant" name="constant" type="number" inputmode="decimal" min="0.001" max="30" step="any" placeholder="例如：15.9" autocomplete="off">
+            <span class="unit">定数</span>
+          </div>
+          <p class="hint">填写谱面的实际定数，不要直接把游戏显示的整数难度等级当作定数。</p>
+        </div>
+
+        <div class="section-label">ACC 的输入方式</div>
+        <div class="tabs" role="tablist" aria-label="ACC 输入方式">
+          <button class="tab active" id="accTab" type="button" role="tab" aria-selected="true" aria-controls="accPanel" tabindex="0">直接输入 ACC</button>
+          <button class="tab" id="judgeTab" type="button" role="tab" aria-selected="false" aria-controls="judgePanel" tabindex="-1">输入判定数</button>
+        </div>
+
+        <div id="accPanel" role="tabpanel" aria-labelledby="accTab">
+          <label class="section-label" for="accuracy">准确率（ACC）</label>
+          <div class="input-shell">
+            <input id="accuracy" name="accuracy" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="例如：99.24" autocomplete="off">
+            <span class="unit">%</span>
+          </div>
+          <p class="hint">输入 0–100 之间的百分数，例如 99.24。</p>
+        </div>
+
+        <div id="judgePanel" class="hidden" role="tabpanel" aria-labelledby="judgeTab" aria-hidden="true">
+          <div class="judge-grid">
+            <div class="judge-box">
+              <div class="judge-top"><label class="judge-name" for="perfect">Perfect</label><span class="judge-weight">100%</span></div>
+              <input id="perfect" name="perfect" type="number" inputmode="numeric" min="0" step="1" placeholder="0" autocomplete="off">
+            </div>
+            <div class="judge-box">
+              <div class="judge-top"><label class="judge-name" for="good">Good</label><span class="judge-weight">65%</span></div>
+              <input id="good" name="good" type="number" inputmode="numeric" min="0" step="1" placeholder="0" autocomplete="off">
+            </div>
+            <div class="judge-box">
+              <div class="judge-top"><label class="judge-name" for="bad">Bad</label><span class="judge-weight">0%</span></div>
+              <input id="bad" name="bad" type="number" inputmode="numeric" min="0" step="1" placeholder="0" autocomplete="off">
+            </div>
+            <div class="judge-box">
+              <div class="judge-top"><label class="judge-name" for="miss">Miss</label><span class="judge-weight">0%</span></div>
+              <input id="miss" name="miss" type="number" inputmode="numeric" min="0" step="1" placeholder="0" autocomplete="off">
+            </div>
+          </div>
+          <p class="hint">填写各项判定数量；没有该判定可以留空（按 0 计算）。四项不能全部为 0。</p>
+        </div>
+
+        <section class="result" aria-live="polite" aria-atomic="true">
+          <div class="result-top">
+            <span class="result-title">本次计算结果</span>
+            <span class="status" id="status">等待计算</span>
+          </div>
+          <div class="score-line"><span id="rks">—</span><span class="score-caption">单曲 RKS</span></div>
+          <div class="stats">
+            <div class="stat"><div class="stat-label">计算使用的 ACC</div><div class="stat-value" id="accResult">—</div></div>
+            <div class="stat"><div class="stat-label">谱面定数</div><div class="stat-value" id="constantResult">—</div></div>
+            <div class="stat"><div class="stat-label">未四舍五入结果</div><div class="stat-value" id="rawResult">—</div></div>
+            <div class="stat"><div class="stat-label">总物量（判定数模式）</div><div class="stat-value" id="notesResult">不适用</div></div>
+          </div>
+          <p class="formula" id="formula">填写数据后，点击下方「计算 RKS」按钮。</p>
+        </section>
+
+        <div class="actions">
+          <button class="action primary" id="calculateBtn" type="button">计算 RKS</button>
+          <button class="action" id="copyBtn" type="button" disabled>复制结果</button>
+          <button class="action" id="resetBtn" type="button">清空</button>
+        </div>
+
+        <div class="notice">
+          <strong>计算规则</strong><br>
+          ACC 小于 70%：单曲 RKS = 0。<br>
+          ACC 大于或等于 70%：单曲 RKS = ((ACC − 55) ÷ 45)² × 谱面定数。<br>
+          判定数换算 ACC：Perfect = 1、Good = 0.65、Bad / Miss = 0。Max Combo、Early 和 Late 不直接参与单曲 RKS 计算。
+        </div>
+      </div>
+    </section>
+    <footer>独立 HTML 文件 · 无需安装 · 不上传数据 · 可离线使用</footer>
+  </main>
+
+  <script>
+    'use strict';
+
+    const $ = (id) => document.getElementById(id);
+    let mode = 'acc';
+    let latestSummary = '';
+
+    function setStatus(message, isError = false) {
+      const status = $('status');
+      status.textContent = message;
+      status.classList.toggle('error', isError);
+    }
+
+    function clearResult(message = '等待计算') {
+      $('rks').textContent = '—';
+      $('accResult').textContent = '—';
+      $('constantResult').textContent = '—';
+      $('rawResult').textContent = '—';
+      $('notesResult').textContent = mode === 'judge' ? '—' : '不适用';
+      $('formula').textContent = '填写数据后，点击下方「计算 RKS」按钮。';
+      latestSummary = '';
+      $('copyBtn').disabled = true;
+      setStatus(message);
+    }
+
+    function updateModeButtons() {
+      const direct = mode === 'acc';
+      $('accPanel').classList.toggle('hidden', !direct);
+      $('judgePanel').classList.toggle('hidden', direct);
+      $('accPanel').setAttribute('aria-hidden', String(!direct));
+      $('judgePanel').setAttribute('aria-hidden', String(direct));
+      $('accTab').classList.toggle('active', direct);
+      $('judgeTab').classList.toggle('active', !direct);
+      $('accTab').setAttribute('aria-selected', String(direct));
+      $('judgeTab').setAttribute('aria-selected', String(!direct));
+      $('accTab').tabIndex = direct ? 0 : -1;
+      $('judgeTab').tabIndex = direct ? -1 : 0;
+    }
+
+    function setMode(nextMode) {
+      if (nextMode !== 'acc' && nextMode !== 'judge') return;
+      mode = nextMode;
+      updateModeButtons();
+      clearResult('输入方式已切换，请重新计算');
+    }
+
+    function readRequiredNumber(id, label, min, max) {
+      const raw = $(id).value.trim();
+      if (raw === '') throw new Error(`请填写${label}。`);
+      const value = Number(raw);
+      if (!Number.isFinite(value)) throw new Error(`${label}必须是有效数字。`);
+      if (min !== undefined && value < min) throw new Error(`${label}不能小于 ${min}。`);
+      if (max !== undefined && value > max) throw new Error(`${label}不能大于 ${max}。`);
+      return value;
+    }
+
+    function readJudgeCount(id, label) {
+      const raw = $(id).value.trim();
+      if (raw === '') return 0;
+      const value = Number(raw);
+      if (!Number.isSafeInteger(value) || value < 0) {
+        throw new Error(`${label}必须是非负整数。`);
+      }
+      return value;
+    }
+
+    // ACC 以百分数传入（例如 99.24），定数为谱面实际定数。
+    function calculateRks(acc, constant) {
+      if (!Number.isFinite(acc) || !Number.isFinite(constant)) {
+        throw new TypeError('计算参数必须是有效数字。');
+      }
+      if (acc < 0 || acc > 100 || constant <= 0) {
+        throw new RangeError('ACC 或谱面定数超出有效范围。');
+      }
+      if (acc < 70) return 0;
+      return ((acc - 55) / 45) ** 2 * constant;
+    }
+
+    function calculateInputs() {
+      const constant = readRequiredNumber('constant', '谱面定数', 0.001, 30);
+      let acc;
+      let notes = null;
+
+      if (mode === 'acc') {
+        acc = readRequiredNumber('accuracy', 'ACC', 0, 100);
+      } else {
+        const perfect = readJudgeCount('perfect', 'Perfect 数');
+        const good = readJudgeCount('good', 'Good 数');
+        const bad = readJudgeCount('bad', 'Bad 数');
+        const miss = readJudgeCount('miss', 'Miss 数');
+
+        // 在累加过程中检查安全整数，避免超大数值失去整数精度。
+        notes = 0;
+        for (const count of [perfect, good, bad, miss]) {
+          notes += count;
+          if (!Number.isSafeInteger(notes)) throw new Error('判定数总和过大，请检查输入。');
+        }
+        if (notes === 0) throw new Error('请至少填写一项非零判定数。');
+        acc = (perfect + good * 0.65) / notes * 100;
+      }
+
+      const rks = calculateRks(acc, constant);
+      return { constant, acc, rks, notes };
+    }
+
+    function renderResult(result) {
+      const { constant, acc, rks, notes } = result;
+      const rksText = rks.toFixed(4);
+      const accText = `${acc.toFixed(6)}%`;
+      const constantText = String(constant);
+      const rawText = rks.toFixed(10);
+
+      $('rks').textContent = rksText;
+      $('accResult').textContent = accText;
+      $('constantResult').textContent = constantText;
+      $('rawResult').textContent = rawText;
+      $('notesResult').textContent = notes === null ? '不适用' : String(notes);
+
+      const formulaText = acc < 70
+        ? `ACC = ${acc.toFixed(6)}%，低于 70%，因此单曲 RKS = 0。`
+        : `RKS = ((${acc.toFixed(8)} − 55) ÷ 45)² × ${constantText} = ${rawText}。`;
+      $('formula').textContent = formulaText;
+
+      latestSummary = [
+        'Phigros 单曲 RKS 计算结果',
+        `ACC：${accText}`,
+        `谱面定数：${constantText}`,
+        ...(notes === null ? [] : [`总物量：${notes}`]),
+        `单曲 RKS：${rksText}`,
+        formulaText
+      ].join('\n');
+      $('copyBtn').disabled = false;
+      setStatus(acc < 70 ? 'ACC 未达 70%' : '计算完成');
+    }
+
+    function runCalculation() {
+      try {
+        const result = calculateInputs();
+        renderResult(result);
+      } catch (error) {
+        // 计算失败时只显示错误，不重置输入框，也不清空其他页面内容。
+        $('formula').textContent = error instanceof Error
+          ? error.message
+          : '发生未知错误，请检查输入。';
+        setStatus('无法计算', true);
+      }
+    }
+
+    // 使用明确的 click 事件，避免移动端浏览器对表单提交行为的差异。
+    $('calculateBtn').addEventListener('click', (event) => {
+      event.preventDefault();
+      runCalculation();
+    });
+
+    // 页面不使用 form，避免移动端浏览器触发原生表单提交。
+    // 在输入框按 Enter 时显式调用同一计算函数。
+    ['constant', 'accuracy', 'perfect', 'good', 'bad', 'miss'].forEach((id) => {
+      $(id).addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          runCalculation();
+        }
+      });
+    });
+
+    $('accTab').addEventListener('click', () => setMode('acc'));
+    $('judgeTab').addEventListener('click', () => setMode('judge'));
+
+    // 支持键盘左右键切换输入方式。
+    document.querySelector('[role="tablist"]').addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        const nextMode = mode === 'acc' ? 'judge' : 'acc';
+        setMode(nextMode);
+        $(nextMode === 'acc' ? 'accTab' : 'judgeTab').focus();
+      }
+    });
+
+    // 输入有变化时清掉旧结果，避免用户误以为结果仍对应当前数据。
+    ['constant', 'accuracy', 'perfect', 'good', 'bad', 'miss'].forEach((id) => {
+      $(id).addEventListener('input', () => clearResult('数据已修改，请重新计算'));
+    });
+
+    $('resetBtn').addEventListener('click', () => {
+      // Reset only when the user explicitly presses the reset button.
+      ['constant', 'accuracy', 'perfect', 'good', 'bad', 'miss'].forEach((id) => {
+        $(id).value = '';
+      });
+      mode = 'acc';
+      updateModeButtons();
+      clearResult('等待计算');
+    });
+
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      const helper = document.createElement('textarea');
+      helper.value = text;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.left = '-9999px';
+      helper.style.top = '0';
+      document.body.appendChild(helper);
+      helper.select();
+      helper.setSelectionRange(0, helper.value.length);
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } finally {
+        helper.remove();
+      }
+      if (!copied) throw new Error('浏览器不允许复制');
+      return true;
+    }
+
+    $('copyBtn').addEventListener('click', async () => {
+      if (!latestSummary) return;
+      try {
+        await copyText(latestSummary);
+        setStatus('已复制结果');
+      } catch (error) {
+        setStatus('复制失败，请手动复制', true);
+      }
+    });
+
+    updateModeButtons();
+    clearResult('等待计算');
+  </script>
+</body>
+</html>
